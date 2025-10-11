@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-/* eslint-disable @typescript-eslint/no-unnecessary-condition, @typescript-eslint/strict-boolean-expressions, no-case-declarations, @typescript-eslint/no-implied-eval */
-
 // Private, file-local helper types for experimental runtime base64 helpers.
 // These are not exported; they only exist to give the local casts a concrete
 // shape so linters / typecheckers don't complain about wide `any` usages.
@@ -78,56 +76,42 @@ export function builtinBase64Decode(base64Str: string): Uint8Array {
     if (fromBase64) {
       return fromBase64(base64Str, { alphabet: "base64url" });
     }
-    // If the runtime advertises the API but the function is missing, fall back.
-    return fallbackBase64Decode(base64Str);
   } catch {
-    // In case there is padding. The built-in APIs don't support inner padding.
-    return fallbackBase64Decode(base64Str);
+    // Uint8Array.prototype.fromBase64 does not support inner padding.
+    // Fallback to the slower, more tolerant implementation.
   }
+  // We can also fall back here in case Uint8Array.prototype.fromBase64 does not exist.
+  return fallbackBase64Decode(base64Str);
 }
 
 export function builtinBase64Encode(
   bytes: Uint8Array,
   encoding: "std" | "std_raw" | "url",
 ): string {
+  const toBase64 = (bytes as unknown as _FutureUint8Array).toBase64;
+  if (!toBase64) {
+    throw new Error("Uint8Array.prototype.toBase64 is not available");
+  }
+
   switch (encoding) {
     case "std":
-      return (
-        (bytes as unknown as _FutureUint8Array).toBase64 ??
-        ((): string => {
-          throw new Error("toBase64 not supported on this runtime");
-        })
-      ).call(bytes, { alphabet: "base64" });
+      return toBase64.call(bytes, { alphabet: "base64" });
     case "std_raw":
-      return (
-        (bytes as unknown as _FutureUint8Array).toBase64 ??
-        ((): string => {
-          throw new Error("toBase64 not supported on this runtime");
-        })
-      ).call(bytes, {
-        alphabet: "base64",
-        omitPadding: true,
-      });
+      return toBase64.call(bytes, { alphabet: "base64", omitPadding: true });
     case "url":
-      return (
-        (bytes as unknown as _FutureUint8Array).toBase64 ??
-        ((): string => {
-          throw new Error("toBase64 not supported on this runtime");
-        })
-      ).call(bytes, {
-        alphabet: "base64url",
-        omitPadding: true,
-      });
+      return toBase64.call(bytes, { alphabet: "base64url", omitPadding: true });
   }
 }
+
 function detectDecode(): (base64Str: string) => Uint8Array {
+  // Use in the following order of preference:
   // 1. Uint8Array.fromBase64() - very new, but ideal
   if ((globalThis.Uint8Array as unknown as _FutureUint8Array)?.fromBase64) {
     return builtinBase64Decode;
   }
-  // 2. nodejs Buffer does not support inner padding.
+  // 2. nodejs Buffer does not support inner padding and does not throw an error.
   // 3. window.atob() does not support base64url.
-  // 4. fallback
+  // 4. fallback to classic implementation.
   return fallbackBase64Decode;
 }
 
@@ -141,9 +125,9 @@ function detectEncode(): (
   ) {
     return builtinBase64Encode;
   }
-  // 2. nodejs Buffer cannot remove padding when encoding for std_raw and url.
-  // 3. window.btoa() cannot remove padding when encoding for std_raw and url
-  // 4. fallback
+  // 2. nodejs Buffer cannot omit padding when encoding for std_raw and url.
+  // 3. window.btoa() cannot omit padding when encoding for std_raw and url.
+  // 4. fallback to classic implementation.
   return fallbackBase64Encode;
 }
 

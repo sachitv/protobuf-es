@@ -43,14 +43,14 @@
 <text x="-10" y="294" text-anchor="end">0 KiB</text>
 </g>
 <g transform="translate(110, 20)">
-  <polyline fill="none" stroke="#ffa600" stroke-width="2" points="0,245.07548828125 140,243.00810546875 280,241.60625 420,234.96513671875 560,219.59287109374998">
+  <polyline fill="none" stroke="#ffa600" stroke-width="2" points="0,245.0443359375 140,243.20634765625 280,241.62041015625 420,235.1322265625 560,219.4994140625">
     <title>Protobuf-ES</title>
   </polyline>
-<circle cx="0" cy="245.07548828125" r="4" fill="#ffa600"><title>Protobuf-ES 15.49 KiB for 1 files</title></circle>
-<circle cx="140" cy="243.00810546875" r="4" fill="#ffa600"><title>Protobuf-ES 16.2 KiB for 4 files</title></circle>
-<circle cx="280" cy="241.60625" r="4" fill="#ffa600"><title>Protobuf-ES 16.69 KiB for 8 files</title></circle>
-<circle cx="420" cy="234.96513671875" r="4" fill="#ffa600"><title>Protobuf-ES 18.98 KiB for 16 files</title></circle>
-<circle cx="560" cy="219.59287109374998" r="4" fill="#ffa600"><title>Protobuf-ES 24.28 KiB for 32 files</title></circle>
+<circle cx="0" cy="245.0443359375" r="4" fill="#ffa600"><title>Protobuf-ES 15.5 KiB for 1 files</title></circle>
+<circle cx="140" cy="243.20634765625" r="4" fill="#ffa600"><title>Protobuf-ES 16.14 KiB for 4 files</title></circle>
+<circle cx="280" cy="241.62041015625" r="4" fill="#ffa600"><title>Protobuf-ES 16.68 KiB for 8 files</title></circle>
+<circle cx="420" cy="235.1322265625" r="4" fill="#ffa600"><title>Protobuf-ES 18.92 KiB for 16 files</title></circle>
+<circle cx="560" cy="219.4994140625" r="4" fill="#ffa600"><title>Protobuf-ES 24.31 KiB for 32 files</title></circle>
 </g>
 <g transform="translate(110, 20)">
   <polyline fill="none" stroke="#ff6361" stroke-width="2" points="0,188.49150390625 140,184.57763671875 280,181.29248046875 420,160.86220703125 560,76.77353515625">
