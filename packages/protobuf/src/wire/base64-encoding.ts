@@ -14,6 +14,20 @@
 
 /* eslint-disable @typescript-eslint/no-unnecessary-condition, @typescript-eslint/strict-boolean-expressions, no-case-declarations, @typescript-eslint/no-implied-eval */
 
+// Private, file-local helper types for experimental runtime base64 helpers.
+// These are not exported; they only exist to give the local casts a concrete
+// shape so linters / typecheckers don't complain about wide `any` usages.
+type _FutureUint8Array = {
+  fromBase64?: (
+    base64Str: string,
+    opts?: { alphabet?: "base64" | "base64url" },
+  ) => Uint8Array;
+  toBase64?: (
+    this: Uint8Array,
+    opts?: { alphabet?: "base64" | "base64url"; omitPadding?: boolean },
+  ) => string;
+};
+
 let _decode: ((base64Str: string) => Uint8Array) | undefined;
 let _encode:
   | ((bytes: Uint8Array, encoding: "std" | "std_raw" | "url") => string)
@@ -59,9 +73,13 @@ export function base64Encode(
 
 export function builtinBase64Decode(base64Str: string): Uint8Array {
   try {
-    return (globalThis.Uint8Array as any).fromBase64(base64Str, {
-      alphabet: "base64url",
-    });
+    const fromBase64 = (globalThis.Uint8Array as unknown as _FutureUint8Array)
+      .fromBase64;
+    if (fromBase64) {
+      return fromBase64(base64Str, { alphabet: "base64url" });
+    }
+    // If the runtime advertises the API but the function is missing, fall back.
+    return fallbackBase64Decode(base64Str);
   } catch {
     // In case there is padding. The built-in APIs don't support inner padding.
     return fallbackBase64Decode(base64Str);
@@ -74,14 +92,29 @@ export function builtinBase64Encode(
 ): string {
   switch (encoding) {
     case "std":
-      return (bytes as any).toBase64({ alphabet: "base64" });
+      return (
+        (bytes as unknown as _FutureUint8Array).toBase64 ??
+        ((): string => {
+          throw new Error("toBase64 not supported on this runtime");
+        })
+      ).call(bytes, { alphabet: "base64" });
     case "std_raw":
-      return (bytes as any).toBase64({
+      return (
+        (bytes as unknown as _FutureUint8Array).toBase64 ??
+        ((): string => {
+          throw new Error("toBase64 not supported on this runtime");
+        })
+      ).call(bytes, {
         alphabet: "base64",
         omitPadding: true,
       });
     case "url":
-      return (bytes as any).toBase64({
+      return (
+        (bytes as unknown as _FutureUint8Array).toBase64 ??
+        ((): string => {
+          throw new Error("toBase64 not supported on this runtime");
+        })
+      ).call(bytes, {
         alphabet: "base64url",
         omitPadding: true,
       });
@@ -89,7 +122,7 @@ export function builtinBase64Encode(
 }
 function detectDecode(): (base64Str: string) => Uint8Array {
   // 1. Uint8Array.fromBase64() - very new, but ideal
-  if ((globalThis.Uint8Array as any)?.fromBase64) {
+  if ((globalThis.Uint8Array as unknown as _FutureUint8Array)?.fromBase64) {
     return builtinBase64Decode;
   }
   // 2. nodejs Buffer does not support inner padding.
@@ -103,7 +136,9 @@ function detectEncode(): (
   encoding: "std" | "std_raw" | "url",
 ) => string {
   // 1. Uint8Array.prototype.toBase64() - very new, but ideal
-  if ((globalThis.Uint8Array?.prototype as any).toBase64) {
+  if (
+    (globalThis.Uint8Array?.prototype as unknown as _FutureUint8Array).toBase64
+  ) {
     return builtinBase64Encode;
   }
   // 2. nodejs Buffer cannot remove padding when encoding for std_raw and url.
