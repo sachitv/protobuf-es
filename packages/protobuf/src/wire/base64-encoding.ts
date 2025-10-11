@@ -57,17 +57,40 @@ export function base64Encode(
   return _encode(bytes, encoding);
 }
 
+export function builtinBase64Decode(base64Str: string): Uint8Array {
+  try {
+    return (globalThis.Uint8Array as any).fromBase64(base64Str, {
+      alphabet: "base64url",
+    });
+  } catch {
+    // In case there is padding. The built-in APIs don't support inner padding.
+    return fallbackBase64Decode(base64Str);
+  }
+}
+
+export function builtinBase64Encode(
+  bytes: Uint8Array,
+  encoding: "std" | "std_raw" | "url",
+): string {
+  switch (encoding) {
+    case "std":
+      return (bytes as any).toBase64({ alphabet: "base64" });
+    case "std_raw":
+      return (bytes as any).toBase64({
+        alphabet: "base64",
+        omitPadding: true,
+      });
+    case "url":
+      return (bytes as any).toBase64({
+        alphabet: "base64url",
+        omitPadding: true,
+      });
+  }
+}
 function detectDecode(): (base64Str: string) => Uint8Array {
   // 1. Uint8Array.fromBase64() - very new, but ideal
   if ((globalThis.Uint8Array as any)?.fromBase64) {
-    return (base64Str) => {
-      try {
-        return (globalThis.Uint8Array as any).fromBase64(base64Str, { alphabet: "base64url" });
-      } catch {
-        // In case there is padding. The built-in APIs don't support inner padding.
-        return fallbackBase64Decode(base64Str);
-      }
-    };
+    return builtinBase64Decode;
   }
   // 2. nodejs Buffer does not support inner padding.
   // 3. window.atob() does not support base64url.
@@ -81,16 +104,7 @@ function detectEncode(): (
 ) => string {
   // 1. Uint8Array.prototype.toBase64() - very new, but ideal
   if ((globalThis.Uint8Array?.prototype as any).toBase64) {
-    return (bytes, encoding) => {
-      switch (encoding) {
-        case "std":
-          return (bytes as any).toBase64({ alphabet: "base64" });
-        case "std_raw":
-          return (bytes as any).toBase64({ alphabet: "base64", omitPadding: true });
-        case "url":
-          return (bytes as any).toBase64({ alphabet: "base64url", omitPadding: true });
-      }
-    };
+    return builtinBase64Encode;
   }
   // 2. nodejs Buffer cannot remove padding when encoding for std_raw and url.
   // 3. window.btoa() cannot remove padding when encoding for std_raw and url
