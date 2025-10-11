@@ -12,6 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+/* eslint-disable @typescript-eslint/no-unnecessary-condition, @typescript-eslint/strict-boolean-expressions, no-case-declarations, @typescript-eslint/no-implied-eval */
+
+let _decode: ((base64Str: string) => Uint8Array) | undefined;
+let _encode:
+  | ((bytes: Uint8Array, encoding: "std" | "std_raw" | "url") => string)
+  | undefined;
+
 /**
  * Decodes a base64 string to a byte array.
  *
@@ -23,15 +30,83 @@
  *   "_" instead of "/",
  *   no padding
  */
-export function base64Decode(base64Str: string): Uint8Array<ArrayBuffer> {
+export function base64Decode(base64Str: string): Uint8Array {
+  if (!_decode) {
+    _decode = detectDecode();
+  }
+  return _decode(base64Str);
+}
+
+/**
+ * Encode a byte array to a base64 string.
+ *
+ * By default, this function uses the standard base64 encoding with padding.
+ *
+ * To encode without padding, use encoding = "std_raw".
+ *
+ * To encode with the URL encoding, use encoding = "url", which replaces the
+ * characters +/ by their URL-safe counterparts -_, and omits padding.
+ */
+export function base64Encode(
+  bytes: Uint8Array,
+  encoding: "std" | "std_raw" | "url" = "std",
+): string {
+  if (!_encode) {
+    _encode = detectEncode();
+  }
+  return _encode(bytes, encoding);
+}
+
+function detectDecode(): (base64Str: string) => Uint8Array {
+  // 1. Uint8Array.fromBase64() - very new, but ideal
+  if ((globalThis.Uint8Array as any)?.fromBase64) {
+    return (base64Str) => {
+      try {
+        return (globalThis.Uint8Array as any).fromBase64(base64Str, { alphabet: "base64url" });
+      } catch {
+        // In case there is padding. The built-in APIs don't support inner padding.
+        return fallbackBase64Decode(base64Str);
+      }
+    };
+  }
+  // 2. nodejs Buffer does not support inner padding.
+  // 3. window.atob() does not support base64url.
+  // 4. fallback
+  return fallbackBase64Decode;
+}
+
+function detectEncode(): (
+  bytes: Uint8Array,
+  encoding: "std" | "std_raw" | "url",
+) => string {
+  // 1. Uint8Array.prototype.toBase64() - very new, but ideal
+  if ((globalThis.Uint8Array?.prototype as any).toBase64) {
+    return (bytes, encoding) => {
+      switch (encoding) {
+        case "std":
+          return (bytes as any).toBase64({ alphabet: "base64" });
+        case "std_raw":
+          return (bytes as any).toBase64({ alphabet: "base64", omitPadding: true });
+        case "url":
+          return (bytes as any).toBase64({ alphabet: "base64url", omitPadding: true });
+      }
+    };
+  }
+  // 2. nodejs Buffer cannot remove padding when encoding for std_raw and url.
+  // 3. window.btoa() cannot remove padding when encoding for std_raw and url
+  // 4. fallback
+  return fallbackBase64Encode;
+}
+
+function fallbackBase64Decode(base64Str: string): Uint8Array {
   const table = getDecodeTable();
   // estimate byte size, not accounting for inner padding and whitespace
   let es = (base64Str.length * 3) / 4;
   if (base64Str[base64Str.length - 2] == "=") es -= 2;
   else if (base64Str[base64Str.length - 1] == "=") es -= 1;
 
-  let bytes = new Uint8Array(es),
-    bytePos = 0, // position in byte array
+  const bytes = new Uint8Array(es);
+  let bytePos = 0, // position in byte array
     groupPos = 0, // position in base64 group
     b: number, // current byte
     p = 0; // previous byte
@@ -76,17 +151,7 @@ export function base64Decode(base64Str: string): Uint8Array<ArrayBuffer> {
   return bytes.subarray(0, bytePos);
 }
 
-/**
- * Encode a byte array to a base64 string.
- *
- * By default, this function uses the standard base64 encoding with padding.
- *
- * To encode without padding, use encoding = "std_raw".
- *
- * To encode with the URL encoding, use encoding = "url", which replaces the
- * characters +/ by their URL-safe counterparts -_, and omits padding.
- */
-export function base64Encode(
+function fallbackBase64Encode(
   bytes: Uint8Array,
   encoding: "std" | "std_raw" | "url" = "std",
 ) {
